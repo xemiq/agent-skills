@@ -1,6 +1,20 @@
 ---
 name: agentic-engineering-workflow
-description: End-to-end tool-agnostic software engineering workflow for coding agents. Use when starting greenfield or brownfield projects, configuring AGENTS.md and repository harnesses, triaging ClickUp or issue-tracker tasks between ODD and SDD (GitHub Spec Kit), implementing features with Red/Green TDD, running security/GDPR verification, preparing anti-fatigue Pull Requests, managing staging/main releases and hotfixes, or running Compound Engineering retrospectives.
+description: >-
+  End-to-end tool-agnostic software engineering workflow for coding agents covering project
+  kickoff, architecture constitution, repository harness, ClickUp/issue-tracker triage between
+  ODD and SDD (GitHub Spec Kit), Red/Green TDD implementation, security/GDPR verification,
+  anti-fatigue PR review, staging/main releases with hotfixes, and Compound Engineering
+  retrospectives. Use when starting greenfield or brownfield projects, configuring AGENTS.md or
+  CI guardrails, triaging tasks into ODD or SDD, verifying code before a PR, reviewing PRs,
+  managing releases, or running sprint retrospectives.
+license: Apache-2.0
+compatibility: Any coding agent that can read/write files and run shell commands (tool-agnostic; optional GitHub Spec Kit and issue-tracker MCP integrations).
+metadata:
+  author: XemiQ
+  version: "0.1.0"
+  repository: https://github.com/xemiq/agent-skills
+  homepage: https://xemiqlab.com/en
 ---
 
 # Agentic Engineering Workflow
