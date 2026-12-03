@@ -17,6 +17,15 @@
       "skills": [
         "./skills/db-erd-chen"
       ]
+    },
+    {
+      "name": "engineering-workflow",
+      "description": "Agentic software engineering workflow: project kickoff, architecture constitution, repository harness, ODD vs. SDD (GitHub Spec Kit), security/GDPR gates, anti-fatigue PR reviews, releases, and Compound Engineering.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/agentic-engineering-workflow"
+      ]
     }
   ]
 }

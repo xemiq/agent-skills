@@ -16,6 +16,7 @@ they don't depend on any vendor-specific tool.
 | Skill | Area | What it does | Version |
 |---|---|---|---|
 | [`db-erd-chen`](skills/db-erd-chen/) | Database design | Generates conceptual Entity-Relationship Diagrams in Chen notation, including EER specialization, as diagrams.net (draw.io) files with SVG previews, from a domain description, SQL DDL or ORM models. It asks clarifying questions first, never assumes business rules, validates its output, and writes a summary of the model and its assumptions | 0.5.0 (pre-release) |
+| [`agentic-engineering-workflow`](skills/agentic-engineering-workflow/) | Engineering workflow | End-to-end tool-agnostic software engineering workflow covering project kickoff, architecture constitution, repository harness, ClickUp/issue-tracker triage (ODD vs. SDD with GitHub Spec Kit), Red/Green TDD, security/GDPR verification, anti-fatigue PR review, staging/main releases with hotfixes, and Compound Engineering retrospectives | 0.1.0 (pre-release) |
 
 ## Install
 
@@ -37,6 +38,7 @@ As a Claude Code plugin marketplace:
 ```text
 /plugin marketplace add xemiq/agent-skills
 /plugin install db-design@xemiq-agent-skills
+/plugin install engineering-workflow@xemiq-agent-skills
 ```
 
 Manually: copy `skills/<skill-name>/` into your agent's skills folder (for example

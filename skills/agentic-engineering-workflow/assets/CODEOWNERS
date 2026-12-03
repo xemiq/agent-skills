@@ -1,0 +1,26 @@
+# CODEOWNERS Template (Anti-Bottleneck Senior Routing)
+
+# Copy to `.github/CODEOWNERS` and replace team/user handles with your repository handles.
+# Standard feature and ODD PRs remain reviewable by Mid Engineers; only critical paths auto-request Senior Engineers.
+
+# --- Harness, Governance & Agent Configuration (OWASP ASI06 / AST10) ---
+/AGENTS.md                              @org/senior-engineers
+/**/.AGENTS.md                          @org/senior-engineers
+/.specify/                              @org/senior-engineers
+/.github/                               @org/senior-engineers
+/docs/adr/                              @org/senior-engineers
+/docs/constitution.md                   @org/senior-engineers
+
+# --- Package & Lockfile Changes (Anti-Slopsquatting Gate) ---
+/package.json                           @org/senior-engineers
+/pnpm-lock.yaml                         @org/senior-engineers
+/package-lock.json                      @org/senior-engineers
+/pyproject.toml                         @org/senior-engineers
+/uv.lock                                @org/senior-engineers
+/go.mod                                 @org/senior-engineers
+
+# --- High-Risk Application Domains (Customize per Project) ---
+# /**/migrations/                       @org/senior-engineers
+# /src/modules/auth/                    @org/senior-engineers
+# /src/modules/billing/                 @org/senior-engineers
+# /src/modules/privacy/                 @org/senior-engineers
