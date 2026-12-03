@@ -93,7 +93,7 @@ Draw them as ellipses connected to the **diamond**, not to the entities.
 
 ### 2.5 Relationships
 
-- Name a relationship with a **verb or verb phrase** in the diagram language (§2.9) that reads from one entity to the other (`Customer` *Places* `Order`, `Warehouse` *Stores* `Product`).
+- Name a relationship with a **verb or verb phrase** in the diagram language (§2.9), in the **active voice**, that reads from one entity to the other (`Customer` *Places* `Order`, `Warehouse` *Stores* `Product`). Avoid passive names such as *Placed by*: swap the entities and use the active verb.
 - **Degree:** relationships are normally binary.
   - A **recursive** relationship (an entity related to itself) is valid. Label the role on each line, e.g. `1 (manager)` / `N (report)` for `Employee` *Manages* `Employee`.
   - Use a ternary relationship only when the association genuinely cannot be split into binary ones.

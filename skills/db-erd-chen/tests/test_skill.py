@@ -844,6 +844,171 @@ class SvgPreviewTests(unittest.TestCase):
                          "re-render the example (see references/maintenance.md)")
 
 
+class DictionaryAndDiffTests(unittest.TestCase):
+    """v0.5.0: descriptions → data dictionary, 'Reads as' column, passive-verb warning, change list."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = os.path.join(self.tmp.name, "db-design")
+        self.n = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def render(self, model, *flags):
+        self.n += 1
+        path = os.path.join(self.tmp.name, f"m{self.n}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(model, f, ensure_ascii=False)
+        self.assertEqual(render_erd.main([path, "--out-dir", self.out, "--no-svg", *flags]), 0)
+        files = sorted((f for f in os.listdir(self.out) if f.endswith(".summary.md")),
+                       key=lambda f: int(re.search(r"-v(\d+)", f).group(1)) if "-v" in f else 1)
+        return read(os.path.join(self.out, files[-1]))
+
+    def changes(self, mutate, base=UNIVERSITY):
+        self.render(load(base))
+        m = load(base)
+        mutate(m)
+        s = self.render(m)
+        head = re.search(r"^## .* `conceptual-erd\.model\.json`$", s, re.M)  # any language
+        self.assertIsNotNone(head, s[:400])
+        return s[head.end():].split("\n## ", 1)[0]
+
+    # --- data dictionary and reading
+    def test_dictionary_only_when_described(self):
+        self.assertNotIn("## Data dictionary", self.render(load(EXAMPLE)))
+        m = load(EXAMPLE)
+        m["entities"][0]["description"] = "A group of users | across the company."
+        m["entities"][0]["attributes"][1]["description"] = "The day the team was set up."
+        m["relationships"][0]["description"] = "Team membership."
+        s = self.render(m)
+        dic = s.split("## Data dictionary", 1)[1]
+        self.assertIn("- **Team**: A group of users \\| across the company.", dic)
+        self.assertIn("  - *Created on*: The day the team was set up.", dic)
+        self.assertIn("- **Member of** (User Member of Team): Team membership.", dic)
+
+    def test_description_must_be_text(self):
+        for target in ("entity", "attribute", "relationship"):
+            m = load(EXAMPLE)
+            obj = {"entity": m["entities"][0], "attribute": m["entities"][0]["attributes"][0],
+                   "relationship": m["relationships"][0]}[target]
+            obj["description"] = 42
+            with self.assertRaises(render_erd.ModelError, msg=target):
+                render_erd.normalize_model(m)
+
+    def test_reads_as_column_and_roles(self):
+        s = self.render(load(EXAMPLE))
+        self.assertIn("| Relationship | Reads as |", s)
+        self.assertIn("| Team Owns Project |", s)
+        self.assertIn("| User (mentor) Mentors User (mentee) |", s)
+
+    def test_passive_verb_warning(self):
+        for lang, name in (("en", "Placed by"), ("es", "Realizado por")):
+            m = load(EXAMPLE)
+            m["language"] = lang
+            if lang == "es":
+                m["notes"] = []
+            m["relationships"][1]["name"] = name
+            _, _, warnings = render_erd.build(render_erd.normalize_model(m))
+            self.assertTrue(any("passive" in w and name in w for w in warnings), (lang, warnings))
+        _, _, warnings = render_erd.build(render_erd.normalize_model(load(EXAMPLE)))
+        self.assertFalse(any("passive" in w for w in warnings))
+
+    # --- change list
+    def test_first_version_has_no_change_list_and_same_model_has_none(self):
+        self.assertNotIn("## Changes since", self.render(load(EXAMPLE)))
+        s = self.render(load(EXAMPLE))
+        self.assertIn("## Changes since `conceptual-erd.model.json`", s)
+        self.assertIn("No model changes", s)
+
+    def test_compares_with_the_latest_version(self):
+        self.render(load(EXAMPLE))
+        m = load(EXAMPLE)
+        m["entities"][0]["attributes"].append({"name": "Motto"})
+        self.render(m)
+        s = self.render(m)
+        self.assertIn("## Changes since `conceptual-erd-v2.model.json`", s)
+        self.assertIn("No model changes", s)
+
+    def test_entity_and_attribute_changes(self):
+        def f(m):
+            ents = {e["id"]: e for e in m["entities"]}
+            ents["course"]["name"] = "Subject"
+            ents["course"]["attributes"].append({"name": "Credits"})
+            ents["person"]["attributes"][1]["kind"] = "multivalued"
+            ents["employee"]["attributes"].pop()
+            m["entities"].append({"id": "dept", "name": "Department", "attributes": [{"name": "Code", "kind": "key"}]})
+            m["relationships"].append({"id": "worksin", "name": "Works in", "ends": [
+                {"entity": "employee", "card": "N"}, {"entity": "dept", "card": "1"}]})
+        c = self.changes(f)
+        for line in ("Renamed entity **Course** → **Subject**", "Added attribute *Credits* to **Subject**",
+                     "Attribute *Full name* of **Person**: simple → multivalued",
+                     "Removed attribute *Hire date* from **Employee**", "Added entity **Department**",
+                     "Added relationship **Works in** (Employee — Department)"):
+            self.assertIn(line, c)
+
+    def test_relationship_changes(self):
+        def f(m):
+            r = m["relationships"][1]  # Teaches: Professor (1) — Course (N, total)
+            r["ends"][0]["card"], r["ends"][1]["card"] = "M", "N"
+            r["ends"][0]["total"] = True
+            r["attributes"] = [{"name": "Term"}]
+            m["relationships"].pop(0)  # Takes
+        c = self.changes(f)
+        for line in ("**Teaches**: cardinality of **Professor** 1 → M",
+                     "**Teaches**: participation of **Professor** partial → total",
+                     "Added attribute *Term* to relationship **Teaches**",
+                     "Removed relationship **Takes** (Student — Course)"):
+            self.assertIn(line, c)
+
+    def test_recursive_role_and_moved_ends(self):
+        def f(m):
+            m["relationships"][-1]["ends"][1]["role"] = "protege"  # Mentors
+            m["relationships"][3]["ends"][0]["entity"] = "team"  # Assigned to: User → Team
+        c = self.changes(f, base=EXAMPLE)
+        self.assertIn("**Mentors**: role of **User** mentee → protege", c)
+        self.assertIn("Relationship **Assigned to** now connects Team — Task (was User — Task)", c)
+
+    def test_specialization_notes_and_questions(self):
+        def f(m):
+            m["specializations"][0]["disjoint"] = True
+            m["specializations"][1]["total"] = True
+            m["specializations"][1]["defining_attribute"] = "Person type"
+            m["notes"] = [{"text": "Rule: A professor teaches at most 4 courses."}]
+            m["open_questions"] = ["Can a course have no professor?"]
+        c = self.changes(f)
+        for line in ("Specialization of **Person**: disjointness o → d",
+                     "Specialization of **Employee**: completeness partial → total",
+                     "Specialization of **Employee**: defining attribute — → Person type",
+                     "New note: Rule: A professor teaches at most 4 courses.",
+                     "Resolved open question: Is every employee a professor?",
+                     "New open question: Can a course have no professor?"):
+            self.assertIn(line, c)
+
+    def test_explicit_previous_and_unreadable_previous(self):
+        self.render(load(EXAMPLE))
+        prev = os.path.join(self.out, "conceptual-erd.model.json")
+        path = os.path.join(self.tmp.name, "x.json")
+        m = load(EXAMPLE)
+        m["notes"] = []
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(m, f)
+        target = os.path.join(self.tmp.name, "other", "erd.drawio")
+        self.assertEqual(render_erd.main([path, "--out", target, "--previous", prev, "--no-svg"]), 0)
+        self.assertIn("Removed note: Constraint: A User has at least one phone number.",
+                      read(target[:-len(".drawio")] + ".summary.md"))
+        with open(prev, "w", encoding="utf-8") as f:
+            f.write("{broken")
+        s = self.render(load(EXAMPLE))  # still renders; just no change list
+        self.assertNotIn("## Changes since", s)
+
+    def test_spanish_change_list(self):
+        def f(m):
+            m["entities"][1]["attributes"].append({"name": "Raza"})
+        c = self.changes(f, base=SPANISH)
+        self.assertIn("Atributo *Raza* añadido a **Mascota**", c)
+
+
 if __name__ == "__main__":
     import contextlib
     import io

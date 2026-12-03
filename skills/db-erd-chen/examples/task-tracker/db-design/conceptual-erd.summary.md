@@ -15,13 +15,13 @@
 
 ## Relationships (5)
 
-| Relationship | Ends (cardinality, participation) | Ratio | Attributes |
-|---|---|---|---|
-| Member of | User (M, partial) — Team (N, total) | M:N | Team role |
-| Owns | Team (1, partial) — Project (N, total) | 1:N | — |
-| Contains (identifying) | Project (1, partial) — Task (N, total) | 1:N | — |
-| Assigned to | User (1, partial) — Task (N, partial) | 1:N | — |
-| Mentors | User as mentor (1, partial) — User as mentee (N, partial) | 1:N (recursive) | — |
+| Relationship | Reads as | Ends (cardinality, participation) | Ratio | Attributes |
+|---|---|---|---|---|
+| Member of | User Member of Team | User (M, partial) — Team (N, total) | M:N | Team role |
+| Owns | Team Owns Project | Team (1, partial) — Project (N, total) | 1:N | — |
+| Contains (identifying) | Project Contains Task | Project (1, partial) — Task (N, total) | 1:N | — |
+| Assigned to | User Assigned to Task | User (1, partial) — Task (N, partial) | 1:N | — |
+| Mentors | User (mentor) Mentors User (mentee) | User as mentor (1, partial) — User as mentee (N, partial) | 1:N (recursive) | — |
 
 ## Constraints and business rules
 

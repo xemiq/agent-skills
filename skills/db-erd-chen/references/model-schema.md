@@ -23,7 +23,9 @@ The renderer rejects a model that breaks a notation rule, and lists every proble
 
 Ids (`area.id`, `entity.id`, `relationship.id`) are lowercase letters and digits only (`orderline`),
 because they become stable draw.io ids (`E_orderline`, `R_contains`). Never rename an id between
-versions unless the concept itself changed. Stable ids keep git diffs meaningful.
+versions unless the concept itself changed. Stable ids keep git diffs meaningful, and the summary's
+change list matches entities, relationships and specializations by id (a renamed id shows up as
+"removed" plus "added").
 
 ## Entity
 
@@ -37,6 +39,8 @@ versions unless the concept itself changed. Stable ids keep git diffs meaningful
 ```
 
 - `name`: singular noun, English, Title Case.
+- `description` (optional, also on attributes and relationships): the definition from the source or
+  the user, never invented. Printed in the summary's data dictionary; not drawn.
 - `area`: required when the model has 2+ areas. This is the entity's **home page**.
 - `weak`: `true` for weak entities. A weak entity needs exactly one `partial_key` and no `key`, and
   exactly one identifying relationship. A strong entity needs exactly one `key` and no `partial_key`.
@@ -58,7 +62,9 @@ versions unless the concept itself changed. Stable ids keep git diffs meaningful
  "pages": ["sales"]}
 ```
 
-- `name`: verb or verb phrase that reads from the first end to the second (`Customer` *Places* `Order`).
+- `name`: verb or verb phrase in the active voice that reads from the first end to the second
+  (`Customer` *Places* `Order`). The summary prints that sentence in its "Reads as" column. A name
+  ending in "by" (or Spanish "por") gives a warning: swap the ends and use the active verb instead.
 - `ends`: 2 ends (binary, the default) or 3 ends (ternary, only when it cannot be split).
   - `card`: `"1"`, `"N"` or `"M"`, the cardinality **of that entity**, drawn next to it.
     Binary ratios must be 1:1 (`1`,`1`), 1:N (`1`,`N`) or M:N (`M`,`N`).
