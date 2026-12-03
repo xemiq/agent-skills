@@ -13,7 +13,7 @@ license: Apache-2.0
 compatibility: Any coding agent that can read/write files and run python3 (3.9+, standard library only). Without python3 a manual fallback is defined (references/manual-fallback.md).
 metadata:
   author: XemiQ
-  version: "0.4.0"
+  version: "0.5.0"
   repository: https://github.com/xemiq/agent-skills
   homepage: https://xemiqlab.com/en
 ---
@@ -158,7 +158,8 @@ what is *derived* and what needs a *question*.
    **in full notation**, so the user can see every rule they are confirming:
    - entities, with strong/weak (and owner), the key or partial key, and the attribute kinds
      (multivalued, derived, composite);
-   - every relationship with **both** ends: `Team (1) —Owns— (N, total) Project`. Mark each end's
+   - every relationship with **both** ends, in reading order: `Team (1) —Owns— (N, total) Project`
+     reads "Team owns Project". Mark each end's
      participation as `total` or `partial`. Mark every value that is a default rather than a stated or
      schema fact with `(default)`;
    - every specialization with its constraints: `Person ⇒ {Student, Employee} (o (default), partial
@@ -174,6 +175,9 @@ what is *derived* and what needs a *question*.
    and any `d (default)` must become `o (default)`.
    Every unstated maximum must be `?` with a blocking question. Every *species/type/category/status*-like
    value needs a B3 question. If the request is not in English, the N6 language question must be there.
+   Read every relationship aloud as `<first end> <verb> <second end>`: if it reads backwards, swap the
+   ends (each end keeps its own cardinality, participation and role) or pick another verb. Prefer the
+   active voice: `Customer Places Order`, not `Order Placed by Customer`.
 4. End with "Please answer, or confirm the draft as is." (in the user's language). Then **stop and
    wait. Write no files.**
 5. When the answers arrive, update the model. If they raise *new* blocking points, run another round.
@@ -220,7 +224,8 @@ attributes: simple, multivalued, derived or composite. Remove FK columns, surrog
 key replaces, data types and technical columns (record the omissions in `omitted`). Name attributes in Sentence case.
 
 **Step 4. Extract relationships, cardinalities and participation.** Every FK and every stated
-association becomes a named relationship (a verb). For each end, record `card` (1/N/M, the number of
+association becomes a named relationship: an active verb that reads from the first end to the
+second. For each end, record `card` (1/N/M, the number of
 *that* entity associated with one instance at the other end) and `total` (only if confirmed). Put
 relationship attributes on the relationship. Add a `Constraint:`/`Rule:` note for each confirmed rule
 that Chen cannot draw. Check that every entity is reachable through relationships. An isolated entity
@@ -231,6 +236,10 @@ fill `assumptions` (each with `confirmed_by`) and `open_questions`.
 
 **Step 6. Write the model JSON.** Follow `references/model-schema.md`:
 - Set `language` to the N6 answer (omit it for English).
+- Add a `description` to an entity, attribute or relationship only when the source or the user
+  defines it. Quote or paraphrase that definition; never invent one. They form the data dictionary.
+- On an update, keep every `id` from the previous model unless the concept itself changed: the change
+  list matches elements by id.
 - With 10 or more entities, define 2+ `areas`. This produces Overview + detail pages.
 - Give every entity a `layout` position, following the layout heuristics in the schema reference.
 - Save the model in a temporary location outside the repository if possible. Otherwise save it as
@@ -254,8 +263,11 @@ that the file was hand-written and validated manually.
 python3 <skill>/scripts/validate_erd.py db-design/<file>.drawio
 ```
 - `ERROR` lines must be fixed. Fix the **model** (or its `layout`) and render again. Do not patch the XML.
-  Rendering again creates the next version. Delete the failed version's files you just created in
-  this run (only those, previews included), so that the folder keeps one result per run.
+  **Before** rendering again, delete the failed version's files you just created in this run (only
+  those, previews included). The folder then keeps one result per run, and the change list compares
+  with the last good version.
+- `WARNING: relationship … is passive`: rename the verb in the active voice and swap the ends, unless
+  the user chose that wording.
 - `WARNING` lines: fix them, or justify each one in the summary.
 - Layout errors (overlaps or lines through shapes): adjust `layout` positions or `spacing` and render
   again, at most 5 times. If errors remain, keep the best version and report them.
@@ -274,7 +286,7 @@ the user asks to.
 | File | Content |
 |---|---|
 | `conceptual-erd.drawio` | **The deliverable.** Uncompressed diagrams.net XML (`<mxfile>`), opens with *File → Open from → Device* at https://app.diagrams.net/ or in the desktop/VS Code app |
-| `conceptual-erd.summary.md` | Human-readable summary: entities, keys, attributes, relationships with ratio and participation, notes, confirmed assumptions with their source, open questions |
+| `conceptual-erd.summary.md` | Human-readable summary: **changes since the previous version** (on updates), entities, keys, attributes, relationships with how each one reads, ratio and participation, specializations, a **data dictionary** (when descriptions exist), notes, confirmed assumptions with their source, open questions |
 | `conceptual-erd.model.json` | The normalized model, used for regenerating and updating the diagram in later runs |
 | `conceptual-erd.svg` | Preview image, shown inline by GitHub/GitLab and in Markdown. Multi-page files get one per page: `conceptual-erd.p1.svg` (Overview), `.p2.svg` … Generated: never edit it; after a manual edit of the `.drawio`, run `python3 <skill>/scripts/export_svg.py <file>.drawio` |
 | `conceptual-erd.drawio.svg` | Only with `--drawio-svg`: the first page as an image that diagrams.net can also open and edit. Not diffable; the `.drawio` stays the source |
@@ -294,6 +306,7 @@ the user asks to.
 ```
 ERD saved: db-design/conceptual-erd.drawio  (pages: 1 - Conceptual ERD)
 Validation: PASS (0 errors, 0 warnings)
+Changes since conceptual-erd.model.json (on updates only): Added entity **Label**; Owns: cardinality of Team 1 → M
 Entities (4): Team, User, Project, Task (weak, owned by Project)
 Relationships (5):
 - User (M) —Member of— (N) Team [Team role]; every team has a member
@@ -303,7 +316,8 @@ Confirmed assumptions: 13 (see summary file), e.g. "A task has at most one assig
 Open questions (drawn least-restrictive): Must every team own at least one project?
 Also written: conceptual-erd.summary.md, conceptual-erd.model.json, conceptual-erd.svg (preview)
 ```
-List every open question in the chat. Never bury them in the file only.
+List every open question in the chat. Never bury them in the file only. On an update, list the
+changes too (the renderer prints them), so the user can confirm nothing unexpected changed.
 
 ## 6. Notation essentials
 
@@ -324,7 +338,8 @@ are the points that need your judgement:
   tables as entities (unless they have their own identity or history), indexes, SQL, arrowheads.
 - **Naming:** names are in English unless the user chose another language (N6). Entities are
   singular Title Case nouns. Attributes are in Sentence case, and English booleans start with
-  `Is`/`Has`/`Must`. Relationships are verb phrases. Notes start with `Constraint:` or `Rule:`, or the
+  `Is`/`Has`/`Must`. Relationships are verb phrases in the active voice that read from the first end
+  to the second (the summary's "Reads as" column shows the sentence). Notes start with `Constraint:` or `Rule:`, or the
   chosen language's prefixes (Spanish `Restricción:` / `Regla:`).
 - **Specialization (EER):** a purple circle between the superclass and its subclasses, `d` (disjoint)
   or `o` (overlapping); a double superclass line = total. Subclasses inherit the key and attributes, so
@@ -344,7 +359,10 @@ diagrams.net, and it cannot judge meaning. Check these yourself, against the sou
 - [ ] Every entity, relationship and rule in the source appears, including attribute limits (as
       notes). Nothing unconfirmed was added.
 - [ ] Total participation appears only where `stated`, `user` or `schema` confirms it.
-- [ ] Relationship verbs read correctly in both directions, and the labels are on the right side.
+- [ ] Every "Reads as" sentence in the summary is true for the domain, and the cardinality labels are
+      on the right side.
+- [ ] Every `description` comes from the source or the user. On an update, the change list shows
+      only intended changes.
 - [ ] Weak entities really depend on their owner, and M:N relationships really have no history or identity.
 - [ ] Every subclass really has its own attributes or relationships; `d` and total specializations are confirmed.
 - [ ] `open_questions` lists everything unresolved, and the chat summary repeats it.

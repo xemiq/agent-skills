@@ -112,6 +112,8 @@ def check_types(m):
             if "parts" in a and not (isinstance(a["parts"], list) and a["parts"] and
                                      all(_is_str(x) for x in a["parts"])):
                 p.append(f"{where} attribute {a.get('name')!r}: 'parts' must be a non-empty list of names")
+            if a.get("description") is not None and not _is_str(a["description"]):
+                p.append(f"{where} attribute {a.get('name')!r}: 'description' must be a non-empty string")
 
     for e in dicts(lst(m, "entities", "model", required=True), "entities"):
         where = f"entity {e.get('id')!r}"
@@ -122,6 +124,8 @@ def check_types(m):
             p.append(f"{where}: 'weak' must be true or false")
         if "area" in e and e["area"] is not None and not isinstance(e["area"], str):
             p.append(f"{where}: 'area' must be a string")
+        if e.get("description") is not None and not _is_str(e["description"]):
+            p.append(f"{where}: 'description' must be a non-empty string")
         check_attrs(lst(e, "attributes", where), where)
     for r in dicts(lst(m, "relationships", "model"), "relationships"):
         where = f"relationship {r.get('id')!r}"
@@ -130,6 +134,8 @@ def check_types(m):
                 p.append(f"{where}: '{k}' must be a non-empty string")
         if "identifying" in r and not isinstance(r["identifying"], bool):
             p.append(f"{where}: 'identifying' must be true or false")
+        if r.get("description") is not None and not _is_str(r["description"]):
+            p.append(f"{where}: 'description' must be a non-empty string")
         for end in dicts(lst(r, "ends", where, required=True), f"{where} ends"):
             if not isinstance(end.get("entity"), str):
                 p.append(f"{where}: every end needs an 'entity' id string")
@@ -937,6 +943,11 @@ def build(m):
     areas = m["areas"]
     multi = len(areas) >= 2
     pages = []
+    ents_by = {e["id"]: e for e in m["entities"]}
+    for r in m["relationships"]:
+        if PASSIVE_RE.search(r["name"].strip()):
+            warnings.append(f"relationship {r['name']!r} is passive; it must read '{reads_as(r, ents_by)}'. Prefer an "
+                            "active verb with the ends swapped (each end keeps its own card, total and role)")
     if len(m["entities"]) >= 10 and not multi:
         warnings.append("model has 10+ entities on a single page; consider defining 2+ 'areas' "
                         "to get an Overview plus one page per subject area")
@@ -974,13 +985,165 @@ def build(m):
     return ET.tostring(mx, encoding="unicode") + "\n", pages, warnings
 
 
+# --------------------------------------------------------------------------- reading + diff
+PASSIVE_RE = re.compile(r"\s(by|por)$", re.I)  # "Placed by", "Realizado por"
+
+
+def reads_as(r, ents):
+    """The sentence a relationship must read as: '<first end> <verb> <second end> [, <third end>]'."""
+    def end(e_):
+        return ents[e_["entity"]]["name"] + (f" ({e_['role']})" if e_.get("role") else "")
+    ends = [end(e_) for e_ in r["ends"]]
+    return f"{ends[0]} {r['name']} {ends[1]}" + (f", {', '.join(ends[2:])}" if len(ends) > 2 else "")
+
+
+def model_diff(old, new):
+    """Changes from the previous version's model to this one, as Markdown bullets (language of `new`).
+    Ids are stable between versions, so elements are matched by id; attributes by name."""
+    L, _ = C.lang_strings(new.get("language"))
+    D = L["diff"]
+    out = []
+    oe, ne = {e["id"]: e for e in old["entities"]}, {e["id"]: e for e in new["entities"]}
+
+    def ename(eid):
+        return md((ne.get(eid) or oe.get(eid) or {"name": eid})["name"])
+
+    def kind(a):
+        return L["kinds"].get(a["kind"], a["kind"].replace("_", " "))
+
+    def pair(r, ents):
+        return " — ".join(md(ents[e_["entity"]]["name"]) for e_ in r["ends"] if e_["entity"] in ents)
+
+    areas = {a["id"]: a["name"] for a in new.get("areas", [])}
+    for eid, e in ne.items():
+        if eid not in oe:
+            out.append(D["add_entity"].format(md(e["name"])))
+            continue
+        o = oe[eid]
+        if o["name"] != e["name"]:
+            out.append(D["rename_entity"].format(md(o["name"]), md(e["name"])))
+        if o.get("weak") != e.get("weak"):
+            out.append((D["now_weak"] if e.get("weak") else D["now_strong"]).format(md(e["name"])))
+        if len(areas) >= 2 and o.get("area") != e.get("area") and e.get("area") in areas:
+            out.append(D["moved"].format(md(e["name"]), md(areas[e["area"]])))
+        oa = {a["name"].strip().lower(): a for a in o["attributes"]}
+        na = {a["name"].strip().lower(): a for a in e["attributes"]}
+        for k, a in na.items():
+            if k not in oa:
+                out.append(D["add_attr"].format(md(a["name"]), md(e["name"])))
+            elif oa[k]["kind"] != a["kind"]:
+                out.append(D["attr_kind"].format(md(a["name"]), md(e["name"]), kind(oa[k]), kind(a)))
+            elif (oa[k].get("parts") or []) != (a.get("parts") or []):
+                out.append(D["attr_parts"].format(md(a["name"]), md(e["name"]),
+                                                  md(", ".join(oa[k].get("parts") or [])) or "—",
+                                                  md(", ".join(a.get("parts") or [])) or "—"))
+        for k, a in oa.items():
+            if k not in na:
+                out.append(D["del_attr"].format(md(a["name"]), md(e["name"])))
+    for eid, o in oe.items():
+        if eid not in ne:
+            out.append(D["del_entity"].format(md(o["name"])))
+
+    def part(t):
+        return L["total"] if t else L["partial"]
+
+    orl, nrl = {r["id"]: r for r in old["relationships"]}, {r["id"]: r for r in new["relationships"]}
+    for rid, r in nrl.items():
+        if rid not in orl:
+            out.append(D["add_rel"].format(md(r["name"]), pair(r, ne)))
+            continue
+        o = orl[rid]
+        if o["name"] != r["name"]:
+            out.append(D["rename_rel"].format(md(o["name"]), md(r["name"])))
+        if o.get("identifying") != r.get("identifying"):
+            out.append((D["ident_on"] if r.get("identifying") else D["ident_off"]).format(md(r["name"])))
+        okeys = [(e_["entity"], e_.get("role") or "") for e_ in o["ends"]]
+        nkeys = [(e_["entity"], e_.get("role") or "") for e_ in r["ends"]]
+        if sorted(e_ for e_, _ in okeys) != sorted(e_ for e_, _ in nkeys):
+            out.append(D["ends"].format(md(r["name"]), pair(r, ne), pair(o, {**oe, **ne})))
+        else:
+            used = set()
+            for e_ in r["ends"]:  # match ends by entity, then by role (recursive relationships)
+                cands = [i for i, x in enumerate(o["ends"]) if x["entity"] == e_["entity"] and i not in used]
+                i = next((i for i in cands if (o["ends"][i].get("role") or "") == (e_.get("role") or "")),
+                         cands[0] if cands else None)
+                if i is None:
+                    continue
+                used.add(i)
+                x, who = o["ends"][i], ename(e_["entity"]) + (f" ({md(e_['role'])})" if e_.get("role") else "")
+                if x["card"] != e_["card"]:
+                    out.append(D["card"].format(md(r["name"]), who, x["card"], e_["card"]))
+                if bool(x.get("total")) != bool(e_.get("total")):
+                    out.append(D["part"].format(md(r["name"]), who, part(x.get("total")), part(e_.get("total"))))
+                if (x.get("role") or "") != (e_.get("role") or ""):
+                    out.append(D["role"].format(md(r["name"]), ename(e_["entity"]),
+                                                md(x.get("role") or "—"), md(e_.get("role") or "—")))
+        oa = {a["name"].strip().lower() for a in o["attributes"]}
+        na = {a["name"].strip().lower() for a in r["attributes"]}
+        for a in r["attributes"]:
+            if a["name"].strip().lower() not in oa:
+                out.append(D["add_rel_attr"].format(md(a["name"]), md(r["name"])))
+        for a in o["attributes"]:
+            if a["name"].strip().lower() not in na:
+                out.append(D["del_rel_attr"].format(md(a["name"]), md(r["name"])))
+    for rid, o in orl.items():
+        if rid not in nrl:
+            out.append(D["del_rel"].format(md(o["name"]), pair(o, {**ne, **oe})))
+
+    def subs(sp, ents):
+        return ", ".join(f"**{md(ents[x]['name'])}**" for x in sp["subclasses"] if x in ents)
+
+    osp = {s_["id"]: s_ for s_ in old.get("specializations", [])}
+    nsp = {s_["id"]: s_ for s_ in new.get("specializations", [])}
+    for sid, sp in nsp.items():
+        sup = ename(sp["superclass"])
+        if sid not in osp:
+            out.append(D["add_spec"].format(sup, subs(sp, ne)))
+            continue
+        o = osp[sid]
+        if sorted(o["subclasses"]) != sorted(sp["subclasses"]):
+            out.append(D["spec_change"].format(sup, D["subclasses"], subs(o, {**oe, **ne}), subs(sp, ne)))
+        if o.get("disjoint") != sp.get("disjoint"):
+            out.append(D["spec_change"].format(sup, D["disjointness"], "d" if o.get("disjoint") else "o",
+                                               "d" if sp.get("disjoint") else "o"))
+        if o.get("total") != sp.get("total"):
+            out.append(D["spec_change"].format(sup, D["completeness"], part(o.get("total")), part(sp.get("total"))))
+        if (o.get("defining_attribute") or "") != (sp.get("defining_attribute") or ""):
+            out.append(D["spec_change"].format(sup, D["defining"], md(o.get("defining_attribute") or "—"),
+                                               md(sp.get("defining_attribute") or "—")))
+    for sid, o in osp.items():
+        if sid not in nsp:
+            out.append(D["del_spec"].format(ename(o["superclass"]), subs(o, {**ne, **oe})))
+
+    on, nn = [n["text"] for n in old["notes"]], [n["text"] for n in new["notes"]]
+    out += [D["add_note"].format(md(t)) for t in nn if t not in on]
+    out += [D["del_note"].format(md(t)) for t in on if t not in nn]
+    oq, nq = old.get("open_questions", []), new.get("open_questions", [])
+    out += [D["resolved"].format(md(q)) for q in oq if q not in nq]
+    out += [D["new_question"].format(md(q)) for q in nq if q not in oq]
+    return out
+
+
+def latest_model_path(out_dir, name):
+    """The .model.json of the highest existing version of `name` in out_dir, or None."""
+    rx = re.compile(r"^" + re.escape(name) + r"(?:-v(\d+))?\.model\.json$")
+    best = None
+    for f in os.listdir(out_dir) if os.path.isdir(out_dir) else []:
+        mm = rx.match(f)
+        if mm:
+            n = int(mm.group(1) or 1)
+            if best is None or n > best[0]:
+                best = (n, os.path.join(out_dir, f))
+    return best[1] if best else None
+
+
 # --------------------------------------------------------------------------- summary
 def md(text):
     """Escape text for a Markdown table cell / list item."""
     return html.escape(str(text), quote=False).replace("|", "\\|")
 
 
-def summary_md(m, drawio_name, pages):
+def summary_md(m, drawio_name, pages, changes=None, previous=None):
     L, _ = C.lang_strings(m.get("language"))
     ents = {e["id"]: e for e in m["entities"]}
     area_name = {a["id"]: a["name"] for a in m["areas"]}
@@ -991,6 +1154,9 @@ def summary_md(m, drawio_name, pages):
            f"- {L['pages']}: {', '.join(p.name for p in pages)}"]
     if m.get("source"):
         out.append(f"- {L['source']}: {md(m['source'])}")
+    if changes is not None:
+        out += ["", f"## {L['changes'].format(f'`{previous}`')}", ""]
+        out += [f"- {c}" for c in changes] or [f"- {L['no_changes']}"]
     out += ["", f"## {L['entities']} ({len(m['entities'])})", "",
             L["ent_header"], "|---|---|---|---|---|"]
     for e in m["entities"]:
@@ -1014,7 +1180,7 @@ def summary_md(m, drawio_name, pages):
         home = area_name.get(e.get("area"), pages[0].name) if len(m["areas"]) >= 2 else pages[0].name
         out.append(f"| {md(e['name'])} | {kind} | {md(key_label)} | {md(', '.join(attrs)) or '—'} | {md(home)} |")
     out += ["", f"## {L['relationships']} ({len(m['relationships'])})", "",
-            L["rel_header"], "|---|---|---|---|"]
+            L["rel_header"], "|---|---|---|---|---|"]
     for r in m["relationships"]:
         ends = []
         for e_ in r["ends"]:
@@ -1028,7 +1194,7 @@ def summary_md(m, drawio_name, pages):
             ratio += f" ({L['recursive']})"
         name = r["name"] + (f" ({L['identifying']})" if r["identifying"] else "")
         attrs = ", ".join(a["name"] for a in r["attributes"]) or "—"
-        out.append(f"| {md(name)} | {md(' — '.join(ends))} | {ratio} | {md(attrs)} |")
+        out.append(f"| {md(name)} | {md(reads_as(r, ents))} | {md(' — '.join(ends))} | {ratio} | {md(attrs)} |")
     if specs:
         out += ["", f"## {L['specializations']} ({len(specs)})", "", L["isa_header"], "|---|---|---|---|---|"]
         for sp in specs:
@@ -1037,6 +1203,23 @@ def summary_md(m, drawio_name, pages):
             comp = L["total"] if sp["total"] else L["partial"]
             out.append(f"| {md(ents[sp['superclass']]['name'])} | {md(subs)} | {dis} | {comp} | "
                        f"{md(sp.get('defining_attribute') or '—')} |")
+    described = [e for e in m["entities"] if e.get("description") or any(a.get("description") for a in e["attributes"])]
+    described_r = [r for r in m["relationships"]
+                   if r.get("description") or any(a.get("description") for a in r["attributes"])]
+    if described or described_r:
+        out += ["", f"## {L['dictionary']}"]
+        for title, items in ((L["dict_entities"], described), (L["dict_relationships"], described_r)):
+            if not items:
+                continue
+            out += ["", f"### {title}", ""]
+            for it in items:
+                head = f"- **{md(it['name'])}**"
+                if "ends" in it:
+                    head += f" ({md(reads_as(it, ents))})"
+                out.append(head + (f": {md(it['description'])}" if it.get("description") else ""))
+                for a in it["attributes"]:
+                    if a.get("description"):
+                        out.append(f"  - *{md(a['name'])}*: {md(a['description'])}")
     out += ["", f"## {L['rules']}", ""]
     out += [f"- {md(n['text'])}" for n in m["notes"]] or [f"- {L['none_rules']}"]
     out += ["", f"## {L['assumptions']}", ""]
@@ -1073,6 +1256,8 @@ def main(argv=None):
     g.add_argument("--check", action="store_true", help="validate the model only")
     ap.add_argument("--name", default="conceptual-erd", help="base name used with --out-dir")
     ap.add_argument("--force", action="store_true", help="allow overwriting with --out")
+    ap.add_argument("--previous", help="model.json of the previous version, for the change list in the summary "
+                                       "(default with --out-dir: the latest existing version of --name)")
     ap.add_argument("--no-svg", action="store_true", help="do not write the .svg preview(s)")
     ap.add_argument("--drawio-svg", action="store_true",
                     help="also write <base>.drawio.svg (first page, editable in diagrams.net)")
@@ -1134,12 +1319,23 @@ def main(argv=None):
         else:
             out_dir = args.out_dir or "db-design"
             os.makedirs(out_dir, exist_ok=True)
+            if not args.previous:
+                args.previous = latest_model_path(out_dir, args.name)
             out = next_version_path(out_dir, args.name)
             base = out[:-len(".drawio")]
+        changes = None
+        if args.previous:
+            try:
+                with open(args.previous, encoding="utf-8-sig") as f:
+                    changes = model_diff(normalize_model(json.load(f)), model)
+            except (OSError, ValueError, ModelError) as ex:
+                warnings.append(f"cannot compare with the previous version {args.previous} ({type(ex).__name__}); "
+                                "the summary has no change list")
         with open(out, "w", encoding="utf-8") as f:
             f.write('<?xml version="1.0" encoding="UTF-8"?>\n' + xml)
         with open(base + ".summary.md", "w", encoding="utf-8") as f:
-            f.write(summary_md(model, os.path.basename(out), pages))
+            f.write(summary_md(model, os.path.basename(out), pages, changes,
+                               os.path.basename(args.previous) if changes is not None else None))
         with open(base + ".model.json", "w", encoding="utf-8") as f:
             json.dump(model, f, indent=2, ensure_ascii=False)
             f.write("\n")
@@ -1160,6 +1356,10 @@ def main(argv=None):
     print(f"Wrote {base}.model.json")
     for p_ in previews:
         print(f"Wrote {p_}")
+    if changes is not None:
+        print(f"Changes since {os.path.basename(args.previous)}: {len(changes)}")
+        for c in changes:
+            print(f"  - {c}")
     return 0
 
 

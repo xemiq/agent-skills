@@ -46,6 +46,7 @@ A default the user never saw in a confirmed draft (for example in a "don't ask" 
 | The SVG preview could not be written (renderer warning) | The `.drawio` is fine. Retry `export_svg.py <file>.drawio`; if it still fails, mention it in the summary |
 | User asks for PNG or PDF | The renderer writes SVG previews only. PNG/PDF can be exported from the `.drawio` in diagrams.net (*File → Export as*) or with its desktop CLI; that is outside this skill |
 | `db-design/` cannot be created or written (permissions, read-only filesystem, path is a file) | Report the exact error. Ask for another folder inside the repository and wait; never pick one silently. If no file can be written at all, print the full XML in a fenced block, with instructions to save it as `db-design/conceptual-erd.drawio` |
+| Renderer warns that it cannot compare with the previous version | The previous `.model.json` is unreadable or no longer valid. The new version is fine but has no change list: describe the changes in the chat yourself, or pass a readable model with `--previous` |
 | A file with the target name already exists | Never overwrite. The renderer picks the next `-vN`. If the user explicitly asks to replace a file, use `--out <path> --force` only for that file |
 | `python3` not available | Follow `references/manual-fallback.md` and say so in the summary |
 | User asks for Mermaid/PlantUML/SQL as well | Explain that this skill outputs Chen diagrams.net XML (plus SVG previews). Deliver the ERD. Other formats are separate tasks outside this skill |

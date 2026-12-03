@@ -3,6 +3,24 @@
 Semantic versioning: MAJOR = output contract or breaking model-schema change; MINOR = new
 capabilities or checks; PATCH = fixes.
 
+## 0.5.0 — 2026-12-03
+- New: change list. When a version is rendered next to a previous one (`--out-dir`), the summary
+  starts with "Changes since `<previous>.model.json`" and the renderer prints the same list. It
+  covers entities, attributes, relationships (cardinality, participation, roles, ends, attributes),
+  specializations, notes, and open questions resolved or new. Elements are matched by their stable ids.
+  `--previous <model.json>` compares with a specific file (also with `--out`). An unreadable previous
+  model gives a warning, and the version is still written.
+- New: data dictionary. Entities, attributes and relationships accept an optional `description`
+  (from the source or the user, never invented). The summary prints them in a "Data dictionary"
+  section, only when at least one exists. They are not drawn.
+- New: relationship reading direction. The summary's relationship table has a "Reads as" column
+  (`Team Owns Project`, with roles for recursive relationships). A relationship name ending in "by"
+  or "por" gives a warning (passive voice). The draft self-check now reads every relationship
+  aloud, and the guide asks for active verbs.
+- Workflow: delete a failed version's files **before** rendering again, so the change list compares
+  with the last good version. The chat summary lists the changes on updates.
+- Spanish translations for all new texts.
+
 ## 0.4.0 — 2026-11-12
 - New: SVG previews. Next to every `.drawio`, the renderer writes `<base>.svg`, or one `<base>.p<N>.svg`
   per page for multi-page files (p1 = Overview). GitHub, GitLab and Markdown show these inline, so a

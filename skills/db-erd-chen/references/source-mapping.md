@@ -121,5 +121,10 @@ they are enforced for every write path. If you are unsure, ask.
 | `customer_id` in `orders` | Relationship `Customer — Places — Order` (verb from the domain, or ask) |
 
 Relationship verbs are not in the schema. Pick the plain domain verb (`Places`, `Contains`,
-`Assigned to`). When no verb is evident, propose one in the clarification round so the user can
-rename it.
+`Assigned to`), in the active voice, and order the ends so that `<first end> <verb> <second end>`
+reads as a true sentence (`Customer Places Order`). When no verb is evident, propose one in the
+clarification round so the user can rename it.
+
+Descriptions: table and column comments (`COMMENT ON`, `comment=` in ORMs, docstrings) and
+definitions in the requirements become `description` fields (`schema` / `stated`). Do not write
+descriptions of your own.
