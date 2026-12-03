@@ -3,7 +3,7 @@
 Semantic versioning: MAJOR = output contract or breaking model-schema change; MINOR = new
 capabilities or checks; PATCH = fixes.
 
-## 0.5.0 — 2026-11-12
+## 0.5.0 — 2026-12-03
 - New: change list. When a version is rendered next to a previous one (`--out-dir`), the summary
   starts with "Changes since `<previous>.model.json`" and the renderer prints the same list. It
   covers entities, attributes, relationships (cardinality, participation, roles, ends, attributes),
