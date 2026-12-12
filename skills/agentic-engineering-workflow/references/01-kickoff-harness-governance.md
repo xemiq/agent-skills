@@ -55,6 +55,33 @@ Run **read-only exploration** first (no premature mass refactors), classify crit
    - **Memory Poisoning Defense (OWASP ASI06):** Shared context/memory files only change via human-reviewed PRs.
 4. **PR & Review Scaffolding:** Install [`../assets/pull-request-template.md`](../assets/pull-request-template.md) to `.github/pull_request_template.md` and [`../assets/CODEOWNERS`](../assets/CODEOWNERS) to `.github/CODEOWNERS`.
 5. **Local Isolation:** Run local databases/queues via Docker with synthetic seeds only — never point local dev or tests to production.
+6. **Enforce Hard Rules with Tool Permissions (Optional):** Rules in prose are requests; permissions are controls. Where the agent tool supports it, deny the forbidden Git commands from [`agent-hard-rules.md`](agent-hard-rules.md) §3 at the tool level.
+
+   > **Example only (Claude Code, `.claude/settings.json`).** Other tools have equivalent mechanisms; adapt the syntax to the tool in use and keep `AGENTS.md` as the tool-agnostic source of truth.
+
+   ```json
+   {
+     "permissions": {
+       "deny": [
+         "Bash(git add:*)",
+         "Bash(git commit:*)",
+         "Bash(git push:*)",
+         "Bash(git merge:*)",
+         "Bash(git rebase:*)",
+         "Bash(git cherry-pick:*)",
+         "Bash(git tag:*)",
+         "Bash(git reset --hard:*)",
+         "Bash(git checkout -f:*)",
+         "Bash(git checkout -b:*)",
+         "Bash(git switch -c:*)",
+         "Bash(git worktree add -b:*)",
+         "Bash(git stash:*)"
+       ]
+     }
+   }
+   ```
+
+   Prefix rules cannot cleanly separate forbidden `git branch <name>` from allowed bare `git branch`, and they miss reordered flags (e.g., `git worktree add <path> -b <name>`). Cover those cases with a pre-tool hook if the tool supports one; the prose rule still applies.
 
 ---
 

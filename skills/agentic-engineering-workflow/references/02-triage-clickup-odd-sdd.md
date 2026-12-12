@@ -1,6 +1,8 @@
 # Phase 2: Ticket Triage, ClickUp Sync & ODD vs. SDD Planning
 
 > **When to use:** Picking up a task from ClickUp or an issue tracker, deciding between ODD and SDD (GitHub Spec Kit), or running a time-boxed spike.
+>
+> **Terminology:** "ODD" here always means this skill's lightweight track, not orchestrator workflows that share the acronym (see the [Glossary](../SKILL.md#glossary)).
 
 ---
 
