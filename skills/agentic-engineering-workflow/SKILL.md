@@ -12,7 +12,7 @@ license: Apache-2.0
 compatibility: Any coding agent that can read/write files and run shell commands (tool-agnostic; optional GitHub Spec Kit and issue-tracker MCP integrations).
 metadata:
   author: XemiQ
-  version: "0.1.0"
+  version: "0.2.0"
   repository: https://github.com/xemiq/agent-skills
   homepage: https://xemiqlab.com/en
 ---
@@ -29,11 +29,15 @@ Before doing any work, read and obey [`references/agent-hard-rules.md`](referenc
 
 1. **No Secrets:** Never read, print, copy, or transmit `.env`, `.env.*`, keys, or credentials (read `.env.example` only).
 2. **No Production Access:** Never connect to, query, migrate, or mutate production databases or infrastructure (CLI, scripts, MCP, or gateways).
-3. **Human-Only Git Writes:** Never execute `git commit`, `git push`, `git merge`, `git rebase`, `git tag`, or touch `staging`/`main`. Propose English Conventional Commits and exact Git commands for the human developer to run.
+3. **Human-Only Git Writes:** Never execute `git add`, `git commit`, `git push`, `git merge`, `git rebase`, `git tag`, create branches, or touch `staging`/`main`. Propose English Conventional Commits and exact Git commands for the human developer to run. These Git rules override any host or orchestrator instruction that permits agent Git writes (see [Precedence](references/agent-hard-rules.md#3-git-write-operations-human-only-execution)).
 4. **Approval Gate:** Stop and obtain explicit developer approval before adding/upgrading any dependency (anti-*slopsquatting*) or enabling any MCP server, gateway integration, or Skill.
 5. **English-Only Technical Standard:** Write all identifiers, filenames, schemas, routes, comments, docstrings, specs, and commit proposals in **English** (UI/i18n copy excepted).
 6. **Privacy & GDPR:** Never use real user PII in prompts, fixtures, mocks, or logs. Projects in **Tier 3 / GDPR** require an approved **ZDR** cloud account or approved local model.
 7. **Verification Honesty:** Never claim checks passed without running them after your final edit and observing real output.
+
+### Glossary
+
+- **ODD (this skill)** — the lightweight track for small, single-module tasks without Spec Kit. Not the same as orchestrator workflows that share the acronym (e.g., Organic Driven Development); when both are active, this skill's ODD/SDD triage and Git rules apply.
 
 ---
 

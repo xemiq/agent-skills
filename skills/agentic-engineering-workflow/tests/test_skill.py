@@ -91,6 +91,27 @@ def main() -> int:
             if re.search(pat, text):
                 errors.append(f"Disallowed external reference {pat!r} in {f.relative_to(SKILL_ROOT)}")
 
+    # 5. Git precedence clause and branch-creation ban in agent-hard-rules.md
+    hard_rules = (SKILL_ROOT / "references" / "agent-hard-rules.md").read_text(encoding="utf-8")
+    git_section_match = re.search(r"^## 3\. Git.*?(?=^## 4\.)", hard_rules, re.M | re.S)
+    git_section = git_section_match.group(0) if git_section_match else ""
+    checks += 1
+    if not git_section:
+        errors.append("agent-hard-rules.md missing '## 3. Git' section")
+    checks += 1
+    if not re.search(r"\*\*Precedence", git_section) or "orchestrator" not in git_section:
+        errors.append("agent-hard-rules.md section 3 missing orchestrator Precedence clause")
+    for cmd in ["git add", "git branch <name>", "git switch -c", "git checkout -b",
+                "git worktree add -b", "git stash"]:
+        checks += 1
+        if f"`{cmd}`" not in git_section:
+            errors.append(f"agent-hard-rules.md section 3 does not forbid `{cmd}`")
+
+    # 6. ODD glossary entry in SKILL.md
+    checks += 1
+    if not re.search(r"^#{2,3} .*Glossary", skill_text, re.M) or "**ODD (this skill)**" not in skill_text:
+        errors.append("SKILL.md missing Glossary entry '**ODD (this skill)**'")
+
     if errors:
         for err in errors:
             print(f"FAIL: {err}")

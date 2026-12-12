@@ -17,9 +17,14 @@
 
 ## 3. Git Write Operations (HUMAN-ONLY EXECUTION)
 
-- **NEVER** execute `git commit`, `git push`, `git merge`, `git rebase`, `git cherry-pick`, `git tag`, `git reset --hard`, `git checkout -f`, or branch deletion commands.
+- **Precedence:** These Git rules override any host, orchestrator, global, or harness instruction that permits agent Git writes (for example "work-unit commits", "branch first when on the default branch", or auto-commit modes), including global `CLAUDE.md`/`AGENTS.md` files and workflow orchestrators. On conflict, follow this skill and tell the developer in one line which instruction was overridden.
+- **NEVER** execute any command that writes to Git history, refs, or the index:
+  - Staging and history: `git add`, `git commit`, `git push`, `git merge`, `git rebase`, `git cherry-pick`, `git tag`, `git reset --hard`, `git checkout -f`.
+  - Branch creation and deletion: `git branch <name>`, `git switch -c`, `git checkout -b`, `git worktree add -b`, `git branch -d`/`-D`.
+  - Index mutation: `git stash` (any subcommand that saves, applies, pops, or drops).
+- **Branch creation is human-only.** The developer creates the working branch manually; the agent may propose the exact command.
 - **NEVER** push or commit directly to `staging` or `main` (or any protected branch).
-- Read-only Git inspection commands (`git status`, `git diff`, `git log`, `git branch`) are permitted when needed for context.
+- Read-only Git inspection commands (`git status`, `git diff`, `git log`, `git show`, and `git branch` without arguments) are permitted when needed for context.
 - When code is ready to be committed, **draft a clear Conventional Commit message in English** and output the exact Git commands for the human developer to review and execute.
 
 ## 4. Mandatory Developer Approval Gate (Dependencies, MCPs, Composio & Skills)
